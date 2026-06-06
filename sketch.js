@@ -5,11 +5,10 @@ let spacing = 10;
 let maxDotSize = 20;
 let shrinkStartTime;
 let shrinkStarted = false;
+let audioStarted = false;
 
 function setup() {
   createCanvas(windowWidth, windowHeight);
-  mic = new p5.AudioIn();
-  mic.start();
 
   cols = floor(width / spacing);
   rows = floor(height / spacing);
@@ -27,16 +26,35 @@ function setup() {
 
   noStroke();
   fill(0);
-  shrinkStartTime = millis();
+}
+
+async function startAudio() {
+  if (audioStarted) return;
+  try {
+    await userStartAudio();
+    mic = new p5.AudioIn();
+    mic.start();
+    audioStarted = true;
+    shrinkStartTime = millis();
+
+    let overlay = document.getElementById('start-overlay');
+    if (overlay) overlay.remove();
+  } catch (e) {
+    console.error('Microphone access denied:', e);
+  }
+}
+
+function mousePressed() {
+  startAudio();
 }
 
 function draw() {
   background(255);
 
-  let vol = mic.getLevel();
+  let vol = audioStarted ? mic.getLevel() : 0;
   let mappedVol = map(vol, 0, 0.2, 0, maxDotSize);
 
-  if (millis() - shrinkStartTime > 10000) {
+  if (audioStarted && millis() - shrinkStartTime > 10000) {
     shrinkStarted = true;
   }
 
@@ -67,7 +85,6 @@ function draw() {
         if (dot.maxSizeEver > maxDotSize * 0.5) {
           dot.size *= 0.98;
 
-          // 👇 여기서 확실히 고정
           if (dot.size < dot.minSize) {
             dot.size = dot.minSize;
           }
@@ -79,6 +96,24 @@ function draw() {
       if (dot.size > 0.1) {
         ellipse(px, py, dot.size);
       }
+    }
+  }
+}
+
+function windowResized() {
+  resizeCanvas(windowWidth, windowHeight);
+  cols = floor(width / spacing);
+  rows = floor(height / spacing);
+
+  grid = [];
+  for (let y = 0; y < rows; y++) {
+    grid[y] = [];
+    for (let x = 0; x < cols; x++) {
+      grid[y][x] = {
+        size: 0,
+        maxSizeEver: 0,
+        minSize: 0
+      };
     }
   }
 }
